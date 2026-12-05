@@ -1,25 +1,25 @@
 # Changelog
 
-## 0.2.0 (Unreleased)
+## Unreleased
 
+## 0.2.0 (2026-12-05)
+
+**Highlights:** Breaking: ambiguous cache-bearing usage now throws; normalize provider payloads or supply uncached counts to prevent double billing. Preserve usable catalog pricing on malformed refreshes and fix a development-tool denial of service.
+
+- Breaking: ambiguous manual cache-bearing usage now throws a `TypeError` (or rejects a tally) instead of returning an inflated estimate with a warning, even without pricing; migrate by normalizing the original provider payload or supplying `uncachedInputTokens`
+- Core API: require explicit uncached counts for cache-bearing usage in types, estimates, and tallies by default, preventing ambiguous cached-token double billing; normalize original provider payloads with `normalizeTokenUsage()` (thanks @devYRPauli for the report)
+- Node helpers: reject unusable LiteLLM catalog objects before caching so malformed refreshes preserve working pricing and remain retryable
+- Tooling: update Vite to 8.3.3, pnpm 11 to 11.28.5, and all source-map-js paths to 1.2.2 to fix a development-tool denial of service, retaining the two-day dependency cooldown (thanks @dependabot[bot])
 - Tooling: refresh the remaining compatible formatter and locked dependency updates while retaining Node 24 types, pnpm 11, and the 48-hour cooldown (thanks @dependabot[bot])
-
 - Tooling: refresh compatible Vitest, formatter, lint, and transitive dependencies while retaining pnpm 11, Node 24 types, and the 48-hour cooldown (#67, thanks @dependabot[bot])
-
 - Tooling: refresh Oxfmt, Oxlint, type-aware linting, tsdown, Vite, and compatible transitive dependencies while retaining pnpm 11, Node 24 types, and the 48-hour cooldown (#66, thanks @dependabot[bot])
-
 - Tooling: refresh Vitest, tsdown, Oxfmt, Oxlint, PostCSS, and compatible transitive dependencies while retaining Node 24 types, pnpm 11, and the 48-hour cooldown (#64, thanks @dependabot[bot])
 - Tooling: refresh compatible build, lint, test, and package-validation dependencies while retaining Node 24 types, pnpm 11, and the 48-hour release cooldown (#63, thanks @dependabot[bot])
 - Tooling: update Node 24 types, Vitest and coverage, Oxfmt, Oxlint, PostCSS, tsdown, and Vite with their transitive dependencies (thanks @dependabot[bot])
-- Tooling: update Vite to 8.3.3, pnpm 11 to 11.28.5, and all source-map-js paths to 1.2.2 to fix a development-tool denial of service, retaining the two-day dependency cooldown (thanks @dependabot[bot])
-
 - Tooling: refresh Node 24 types, Vitest and coverage, Oxfmt, Oxlint, Vite, PostCSS, package validation, pnpm 11, and transitive dependencies (thanks @dependabot[bot])
-- Node helpers: reject unusable LiteLLM catalog objects before caching so malformed refreshes preserve working pricing and remain retryable
-- Core API: require explicit uncached counts for cache-bearing usage in types, estimates, and tallies by default, preventing ambiguous cached-token double billing; normalize original provider payloads with `normalizeTokenUsage()` (thanks @devYRPauli for the report)
 
 ### Compatibility
 
-- Breaking: ambiguous manual cache-bearing usage now throws a `TypeError` (or rejects a tally) instead of returning an inflated estimate with a warning, even without pricing; migrate by normalizing the original provider payload or supplying `uncachedInputTokens`
 - Keep `requireExplicitUncachedInputTokens` as a deprecated no-op alias: omitted, `true`, and `false` all enforce validation; deprecated warning types and result fields remain for source compatibility but warnings are no longer emitted
 - Provider-normalized usage, explicit uncached counts, and cache-free usage retain their existing accounting
 
