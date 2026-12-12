@@ -138,7 +138,7 @@ pricing returns `null`, and an unpriced tally retains its usage with a `null` to
 
 ## Compatibility
 
-The upcoming **0.2.0** minor release makes the strict accounting introduced as an opt-in in 0.1.6
+The **0.2.0** minor release makes the strict accounting introduced as an opt-in in 0.1.6
 mandatory. This is a breaking change for manually constructed cache-bearing usage that omits
 `uncachedInputTokens`, including zero-valued cache fields. The reported
 `{ inputTokens: 1000, outputTokens: 50, cachedInputTokens: 400 }` now throws instead of returning
