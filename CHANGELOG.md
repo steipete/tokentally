@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Tooling: refresh compatible Node 24 types, Vitest, Oxfmt, Oxlint, type-aware linting, PostCSS, tsdown, Vite, and transitive dependencies while retaining pnpm 11 and the 48-hour cooldown (thanks @dependabot[bot])
+- Docs: describe the released 0.2.0 cache-accounting behavior without calling it upcoming
+
 ## 0.2.0 (2026-12-05)
 
 **Highlights:** Breaking: ambiguous cache-bearing usage now throws; normalize provider payloads or supply uncached counts to prevent double billing. Preserve usable catalog pricing on malformed refreshes and fix a development-tool denial of service.
