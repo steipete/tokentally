@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tooling: update pnpm 11, Node 24 types, TypeScript, Oxfmt, Oxlint, PostCSS, tsdown, and Vite with the two-day cooldown (#72, thanks @dependabot[bot])
+
 - Tooling: refresh compatible Node 24 types, Vitest, Oxfmt, Oxlint, type-aware linting, PostCSS, tsdown, Vite, and transitive dependencies while retaining pnpm 11 and the 48-hour cooldown (thanks @dependabot[bot])
 - Docs: describe the released 0.2.0 cache-accounting behavior without calling it upcoming
 
