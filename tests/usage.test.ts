@@ -8,6 +8,28 @@ describe("normalizeTokenUsage", () => {
     expect(normalizeTokenUsage(123)).toBeNull();
   });
 
+  it.each([
+    [{ uncachedInputTokens: 40 }, 40],
+    [{ inputTokens: 200, uncachedInputTokens: 120, outputTokens: 30 }, 230],
+    [{ inputTokens: 200, uncachedInputTokens: 120, cachedInputTokens: 20, outputTokens: 30 }, 230],
+    [{ uncached_input_tokens: 40, output_tokens: 5 }, 45],
+    [{ inputTokens: 120, uncachedInputTokens: 120, cachedInputTokens: 80, outputTokens: 30 }, 230],
+    [{ inputTokens: 200, uncachedInputTokens: 120, cachedInputTokens: 80, outputTokens: 30 }, 230],
+    [{ uncachedInputTokens: 0, cachedInputTokens: 8, cacheCreationInputTokens: 3 }, 11],
+    [{ uncachedInputTokens: 0, cachedInputTokens: 8, totalTokens: 42 }, 42],
+  ] as const)("counts explicit input components once for %j", (raw, totalTokens) => {
+    expect(normalizeTokenUsage(raw)?.totalTokens).toBe(totalTokens);
+  });
+
+  it("preserves the explicit count when no provider input field exists", () => {
+    expect(normalizeTokenUsage({ uncached_input_tokens: 40 })).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+      uncachedInputTokens: 40,
+      totalTokens: 40,
+    });
+  });
+
   it("normalizes AI SDK style usage", () => {
     expect(normalizeTokenUsage({ promptTokens: 10, completionTokens: 3, totalTokens: 13 })).toEqual(
       { inputTokens: 10, outputTokens: 3, totalTokens: 13 },

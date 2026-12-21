@@ -103,9 +103,8 @@ function parseCacheMeta(raw: unknown): CacheMeta | null {
   };
 }
 
-function isStale(meta: CacheMeta | null, nowMs: number): boolean {
-  if (!meta) return true;
-  return nowMs - meta.fetchedAtMs > CACHE_TTL_MS;
+function isRate(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 function parseCatalog(raw: unknown): LiteLlmCatalog | null {
@@ -119,7 +118,7 @@ function parseCatalog(raw: unknown): LiteLlmCatalog | null {
         row.output_cost_per_token,
         row.cache_read_input_token_cost,
         row.cache_creation_input_token_cost,
-      ].some((value) => typeof value === "number" && Number.isFinite(value) && value >= 0) ||
+      ].some(isRate) ||
       [row.max_input_tokens, row.max_output_tokens, row.max_tokens].some(
         (value) => toFinitePositiveInt(value) !== null,
       )
@@ -165,8 +164,8 @@ export async function loadLiteLlmCatalog({
     source: cachedCatalog ? "cache" : "none",
   };
 
-  if (cachedCatalog && !isStale(freshnessMeta, nowMs)) {
-    return { catalog: cachedCatalog, source: "cache" };
+  if (cachedCatalog && freshnessMeta && nowMs - freshnessMeta.fetchedAtMs <= CACHE_TTL_MS) {
+    return fallback;
   }
 
   const headers: Record<string, string> = {};
@@ -177,23 +176,14 @@ export async function loadLiteLlmCatalog({
 
   try {
     const response = await fetchImpl(LITELLM_CATALOG_URL, { headers });
-    if (response.status === 304 && validatorsMatch && cachedCatalog) {
-      await updateCache(paths, {
-        ...meta,
-        fetchedAtMs: nowMs,
-        catalogSha256: catalogSha256(cachedCatalog),
-      });
-      return { catalog: cachedCatalog, source: "cache" };
-    }
-    if (!response.ok) {
+    if (response.status === 304 && validatorsMatch && meta) {
+      await updateCache(paths, { ...meta, fetchedAtMs: nowMs });
       return fallback;
     }
+    if (!response.ok) return fallback;
 
-    const json = (await response.json()) as unknown;
-    const parsed = parseCatalog(json);
-    if (!parsed) {
-      return fallback;
-    }
+    const parsed = parseCatalog(await response.json());
+    if (!parsed) return fallback;
 
     await updateCache(
       paths,
@@ -211,41 +201,28 @@ export async function loadLiteLlmCatalog({
   }
 }
 
-/**
- * Resolves per-token USD pricing from a LiteLLM catalog.
- *
- * Skips entries where both prices are `0` (LiteLLM uses `0` for unknown/free in some rows).
- */
+function* modelRows(catalog: LiteLlmCatalog, modelId: string) {
+  for (const key of modelIdCandidates(modelId, ["openai", "google", "anthropic", "xai"])) {
+    if (key === "sample_spec" || !Object.hasOwn(catalog, key)) continue;
+    const row = catalog[key];
+    if (row) yield row;
+  }
+}
+
+/** Skip zero/zero pricing because LiteLLM also uses it for unknown rates. */
 export function resolveLiteLlmPricing(catalog: LiteLlmCatalog, modelId: string): Pricing | null {
-  const candidates = modelIdCandidates(modelId, ["openai", "google", "anthropic", "xai"]);
-  for (const key of candidates) {
-    const row = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
-    const input = row?.input_cost_per_token;
-    const output = row?.output_cost_per_token;
-    if (
-      typeof input === "number" &&
-      Number.isFinite(input) &&
-      input >= 0 &&
-      typeof output === "number" &&
-      Number.isFinite(output) &&
-      output >= 0
-    ) {
-      if (input === 0 && output === 0) continue;
-      const cachedInput = row?.cache_read_input_token_cost;
-      const cacheCreationInput = row?.cache_creation_input_token_cost;
-      return {
-        inputUsdPerToken: input,
-        outputUsdPerToken: output,
-        ...(typeof cachedInput === "number" && Number.isFinite(cachedInput) && cachedInput >= 0
-          ? { cachedInputUsdPerToken: cachedInput }
-          : {}),
-        ...(typeof cacheCreationInput === "number" &&
-        Number.isFinite(cacheCreationInput) &&
-        cacheCreationInput >= 0
-          ? { cacheCreationInputUsdPerToken: cacheCreationInput }
-          : {}),
-      };
-    }
+  for (const row of modelRows(catalog, modelId)) {
+    const input = row.input_cost_per_token;
+    const output = row.output_cost_per_token;
+    if (!isRate(input) || !isRate(output) || (input === 0 && output === 0)) continue;
+    const cached = row.cache_read_input_token_cost;
+    const creation = row.cache_creation_input_token_cost;
+    return {
+      inputUsdPerToken: input,
+      outputUsdPerToken: output,
+      ...(isRate(cached) ? { cachedInputUsdPerToken: cached } : {}),
+      ...(isRate(creation) ? { cacheCreationInputUsdPerToken: creation } : {}),
+    };
   }
   return null;
 }
@@ -266,13 +243,11 @@ export function resolveLiteLlmMaxOutputTokens(
   catalog: LiteLlmCatalog,
   modelId: string,
 ): number | null {
-  const candidates = modelIdCandidates(modelId, ["openai", "google", "anthropic", "xai"]);
-  for (const key of candidates) {
-    const row = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
-    const maxOutput = toFinitePositiveInt(row?.max_output_tokens);
+  for (const row of modelRows(catalog, modelId)) {
+    const maxOutput = toFinitePositiveInt(row.max_output_tokens);
     if (maxOutput) return maxOutput;
 
-    const maxTokens = toFinitePositiveInt(row?.max_tokens);
+    const maxTokens = toFinitePositiveInt(row.max_tokens);
     if (maxTokens) return maxTokens;
   }
   return null;
@@ -283,10 +258,8 @@ export function resolveLiteLlmMaxInputTokens(
   catalog: LiteLlmCatalog,
   modelId: string,
 ): number | null {
-  const candidates = modelIdCandidates(modelId, ["openai", "google", "anthropic", "xai"]);
-  for (const key of candidates) {
-    const row = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
-    const maxInput = toFinitePositiveInt(row?.max_input_tokens);
+  for (const row of modelRows(catalog, modelId)) {
+    const maxInput = toFinitePositiveInt(row.max_input_tokens);
     if (maxInput) return maxInput;
   }
   return null;

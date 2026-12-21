@@ -81,36 +81,27 @@ export type TallyResult = {
 };
 
 function addUsage(a: TokenUsageNormalized, b: TokenUsageNormalized): TokenUsageNormalized {
-  const uncachedInputTokens =
-    a.uncachedInputTokens != null || b.uncachedInputTokens != null
-      ? (a.uncachedInputTokens ?? a.inputTokens) + (b.uncachedInputTokens ?? b.inputTokens)
-      : undefined;
-  const cachedInputTokens =
-    a.cachedInputTokens != null || b.cachedInputTokens != null
-      ? (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0)
-      : undefined;
-  const cacheCreationInputTokens =
-    a.cacheCreationInputTokens != null || b.cacheCreationInputTokens != null
-      ? (a.cacheCreationInputTokens ?? 0) + (b.cacheCreationInputTokens ?? 0)
-      : undefined;
-
   const counts = {
     inputTokens: a.inputTokens + b.inputTokens,
     outputTokens: a.outputTokens + b.outputTokens,
     reasoningTokens: (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0),
     totalTokens: (a.totalTokens ?? 0) + (b.totalTokens ?? 0),
   };
-  if (uncachedInputTokens == null) return counts;
-  return {
-    ...counts,
-    uncachedInputTokens,
-    ...(cachedInputTokens != null ? { cachedInputTokens } : {}),
-    ...(cacheCreationInputTokens != null ? { cacheCreationInputTokens } : {}),
-  };
-}
+  if (a.uncachedInputTokens == null && b.uncachedInputTokens == null) return counts;
 
-function emptyUsage(): TokenUsageNormalized {
-  return { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 };
+  const usage: TokenUsageNormalized = {
+    ...counts,
+    uncachedInputTokens:
+      (a.uncachedInputTokens ?? a.inputTokens) + (b.uncachedInputTokens ?? b.inputTokens),
+  };
+  if (a.cachedInputTokens != null || b.cachedInputTokens != null) {
+    usage.cachedInputTokens = (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0);
+  }
+  if (a.cacheCreationInputTokens != null || b.cacheCreationInputTokens != null) {
+    usage.cacheCreationInputTokens =
+      (a.cacheCreationInputTokens ?? 0) + (b.cacheCreationInputTokens ?? 0);
+  }
+  return usage;
 }
 
 /**
@@ -128,14 +119,16 @@ export async function tallyCosts({
 } & CostEstimationOptions): Promise<TallyResult> {
   const rows = new Map<string, TallyResult["byModel"][string]>();
 
-  for (const call of calls) {
-    const model = call.model;
-    const usage = call.usage;
+  for (const { model, usage } of calls) {
     // Aggregation can fill the uncached count from another call and hide ambiguous input.
     if (usage) checkCacheUsage(usage);
     let row = rows.get(model);
     if (!row) {
-      row = { calls: 0, usage: emptyUsage(), cost: null };
+      row = {
+        calls: 0,
+        usage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, totalTokens: 0 },
+        cost: null,
+      };
       rows.set(model, row);
     }
     row.calls += 1;

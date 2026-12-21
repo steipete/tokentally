@@ -1,4 +1,4 @@
-# tokentally 🧮 — Count the tokens. Mind the tab.
+# tokentally
 
 [![CI](https://img.shields.io/github/actions/workflow/status/steipete/tokentally/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/steipete/tokentally/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/tokentally?style=flat-square)](https://www.npmjs.com/package/tokentally)
@@ -26,14 +26,7 @@ pnpm add tokentally
 
 tokentally requires Node.js 24 or newer when used in Node.js projects. The package is ESM-only.
 
-## Quick start
-
-Save the example above as `cost.mjs`, then run it:
-
-```console
-$ node cost.mjs
-0.00525
-```
+Save the example above as `cost.mjs` and run `node cost.mjs` to print `0.00525`.
 
 `normalizeTokenUsage()` accepts common snake_case and camelCase provider fields. It returns
 `null` when it cannot find a recognized token count, so unknown payloads do not silently become
@@ -43,8 +36,11 @@ zero-cost calls.
 
 The normalizer understands OpenAI-style `prompt_tokens` and `completion_tokens`, Anthropic-style
 `input_tokens` and `output_tokens`, camelCase variants, cached input details, and reasoning token
-details. Missing recognized counts become zero, and a missing total is inferred from the fields
-that are present.
+details. Missing input and output counts default to zero. An explicit `totalTokens` or
+`total_tokens` takes precedence. Without a total, an explicit `uncachedInputTokens` or
+`uncached_input_tokens` counts once alongside cache reads and writes, even when it is the only
+count supplied. For example, 120 uncached tokens, 80 cache reads, and 30 output tokens total 230,
+whether the reported input count includes the reads or excludes them. If the cache breakdown is incomplete, the inferred input stays at least as large as the reported input.
 
 ```js
 import { normalizeTokenUsage } from "tokentally";
@@ -131,10 +127,9 @@ usage needs `uncachedInputTokens: 1000`. Passing an already flattened ambiguous 
 the normalizer cannot recover lost provider semantics. The estimator does not guess a provider
 or automatically subtract cached tokens.
 
-Validation checks every original call before pricing resolution and checks each call before
-aggregation, so mixing normalized and ambiguous manual calls cannot hide the ambiguity. It also
-applies when pricing is missing. Missing usage still returns `null`; valid usage with missing
-pricing returns `null`, and an unpriced tally retains its usage with a `null` total.
+The tally validates each call before aggregation and before resolving any prices. Mixing
+normalized and ambiguous manual calls still fails, even when pricing is missing. A tally with
+no priced models retains usage and returns a `null` total.
 
 ## Compatibility
 
@@ -160,7 +155,8 @@ when no cache directory is configured or saving fails, a successful fetch still 
 pricing. Failed refreshes fall back to a usable cached catalog. Empty responses and objects
 without any model row containing a valid token rate or limit are rejected, so an upstream JSON
 error cannot replace working pricing or postpone the next refresh. LiteLLM's `sample_spec`
-metadata does not count as a model; partial model rows and extension data remain intact.
+metadata stays in the catalog, but cannot supply prices or token limits. Partial model rows and
+extension data remain intact.
 
 ```js
 import { loadLiteLlmCatalog, resolveLiteLlmPricing } from "tokentally/node";
@@ -171,8 +167,9 @@ console.log({ source, pricing });
 ```
 
 OpenRouter requires an API key supplied by your application. Its loader rejects malformed
-response collections before caching, skips malformed model rows, and caches validated results
-for five minutes from fetch completion:
+response collections, skips rows with missing or blank IDs, and caches validated results for five
+minutes from fetch completion. An empty array is valid. If a nonempty response has no usable IDs,
+the loader returns an empty list and retries on the next request.
 
 ```js
 import { resolvePricingFromMap } from "tokentally";

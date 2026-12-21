@@ -196,17 +196,31 @@ describe("tallyCosts", () => {
       totalTokens: 15,
     });
 
-    const expectedOpenAi = estimateUsdCost({
-      usage: result.byModel["openai/gpt-5.2"]?.usage ?? null,
-      pricing: pricingMap["openai/gpt-5.2"],
+    expect(result.byModel["openai/gpt-5.2"].cost?.totalUsd).toBeCloseTo(0.00048, 12);
+    expect(result.byModel["provider/model-b"].cost?.totalUsd).toBeCloseTo(0.0000045, 12);
+    expect(result.total?.totalUsd).toBeCloseTo(0.0004845, 12);
+  });
+
+  it("retains explicit zero cache fields when aggregating across calls", async () => {
+    const result = await tallyCosts({
+      calls: [
+        { model: "a", usage: { inputTokens: 3, outputTokens: 2 } },
+        {
+          model: "a",
+          usage: normalizeTokenUsage({
+            uncachedInputTokens: 4,
+            cachedInputTokens: 0,
+            cacheCreationInputTokens: 0,
+          }),
+        },
+      ],
+      resolvePricing: () => null,
     });
-    const expectedModelB = estimateUsdCost({
-      usage: result.byModel["provider/model-b"]?.usage ?? null,
-      pricing: pricingMap["provider/model-b"],
+    expect(result.byModel.a.usage).toMatchObject({
+      uncachedInputTokens: 7,
+      cachedInputTokens: 0,
+      cacheCreationInputTokens: 0,
     });
-    expect(result.total?.totalUsd).toBeCloseTo(
-      (expectedOpenAi?.totalUsd ?? 0) + (expectedModelB?.totalUsd ?? 0),
-    );
   });
 
   it("aggregates cached input and reasoning token details", async () => {
@@ -260,15 +274,9 @@ describe("tallyCosts", () => {
     });
 
     const cost = estimateUsdCost({ usage, pricing });
-    const oldTotal = 100 * (3 / 1_000_000) + 50 * (15 / 1_000_000);
-    const expectedTotal = oldTotal + 500 * (0.3 / 1_000_000) + 20 * (3.75 / 1_000_000);
-
-    expect(oldTotal).toBeCloseTo(0.00105);
-    expect(cost?.totalUsd).toBeGreaterThan(oldTotal);
-    expect(cost?.inputUsd).toBeCloseTo(0.000525);
-    expect(cost?.outputUsd).toBeCloseTo(0.00075);
-    expect(cost?.totalUsd).toBeCloseTo(expectedTotal);
-    expect(cost?.totalUsd).toBeCloseTo(0.001275);
+    expect(cost?.inputUsd).toBeCloseTo(0.000525, 12);
+    expect(cost?.outputUsd).toBeCloseTo(0.00075, 12);
+    expect(cost?.totalUsd).toBeCloseTo(0.001275, 12);
   });
 
   it("falls back to ordinary input pricing when cache rates are unpublished", () => {
@@ -280,7 +288,7 @@ describe("tallyCosts", () => {
     });
     const pricing = pricingFromUsdPerMillion({ inputUsdPerMillion: 3, outputUsdPerMillion: 15 });
 
-    expect(estimateUsdCost({ usage, pricing })?.totalUsd).toBeCloseTo(0.00261);
+    expect(estimateUsdCost({ usage, pricing })?.totalUsd).toBeCloseTo(0.00261, 12);
   });
 
   it("does not double-price cache reads already included in OpenAI input", () => {
@@ -295,6 +303,6 @@ describe("tallyCosts", () => {
       cachedInputUsdPerMillion: 0.3,
     });
 
-    expect(estimateUsdCost({ usage, pricing })?.totalUsd).toBeCloseTo(0.000834);
+    expect(estimateUsdCost({ usage, pricing })?.totalUsd).toBeCloseTo(0.000834, 12);
   });
 });
