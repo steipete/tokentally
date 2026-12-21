@@ -7,11 +7,7 @@ function validateRate(value: number, field: string): void {
   }
 }
 
-/**
- * Convenience helper for pricing tables that publish USD per 1M tokens.
- *
- * Example: input $1.75 / 1M, output $14.00 / 1M.
- */
+/** Convert published USD rates per million tokens to per-token prices. */
 export function pricingFromUsdPerMillion({
   inputUsdPerMillion,
   outputUsdPerMillion,
@@ -43,22 +39,13 @@ export function pricingFromUsdPerMillion({
   };
 }
 
-/**
- * Creates a `Pricing` instance from USD-per-token values.
- *
- * Use this when you already have per-token pricing (rather than per-million).
- */
+/** Validate rates already expressed in USD per token. */
 export function pricingFromUsdPerToken({
   inputUsdPerToken,
   outputUsdPerToken,
   cachedInputUsdPerToken,
   cacheCreationInputUsdPerToken,
-}: {
-  inputUsdPerToken: number;
-  outputUsdPerToken: number;
-  cachedInputUsdPerToken?: number;
-  cacheCreationInputUsdPerToken?: number;
-}): Pricing {
+}: Pricing): Pricing {
   validateRate(inputUsdPerToken, "inputUsdPerToken");
   validateRate(outputUsdPerToken, "outputUsdPerToken");
   if (cachedInputUsdPerToken !== undefined) {

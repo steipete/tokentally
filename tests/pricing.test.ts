@@ -12,10 +12,27 @@ describe("pricing", () => {
       cachedInputUsdPerMillion: 0.2,
       cacheCreationInputUsdPerMillion: 2.5,
     });
-    expect(pricing.inputUsdPerToken).toBeCloseTo(2 / 1_000_000);
-    expect(pricing.outputUsdPerToken).toBeCloseTo(10 / 1_000_000);
-    expect(pricing.cachedInputUsdPerToken).toBeCloseTo(0.2 / 1_000_000);
-    expect(pricing.cacheCreationInputUsdPerToken).toBeCloseTo(2.5 / 1_000_000);
+    expect(pricing.inputUsdPerToken).toBe(2 / 1_000_000);
+    expect(pricing.outputUsdPerToken).toBe(10 / 1_000_000);
+    expect(pricing.cachedInputUsdPerToken).toBe(0.2 / 1_000_000);
+    expect(pricing.cacheCreationInputUsdPerToken).toBe(2.5 / 1_000_000);
+  });
+
+  it.each([-1, NaN, Infinity])("rejects an invalid cache rate of %s", (rate) => {
+    expect(() =>
+      pricingFromUsdPerMillion({
+        inputUsdPerMillion: 1,
+        outputUsdPerMillion: 2,
+        cachedInputUsdPerMillion: rate,
+      }),
+    ).toThrow("cachedInputUsdPerMillion");
+    expect(() =>
+      pricingFromUsdPerToken({
+        inputUsdPerToken: 1,
+        outputUsdPerToken: 2,
+        cacheCreationInputUsdPerToken: rate,
+      }),
+    ).toThrow("cacheCreationInputUsdPerToken");
   });
 
   it("accepts per-token pricing", () => {

@@ -26,6 +26,13 @@ async function seedCache(directory: string): Promise<void> {
   });
 }
 
+function unconditionalFetch() {
+  return vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.headers).toEqual({});
+    return Response.json(catalog);
+  });
+}
+
 describe("LiteLLM optional disk cache", () => {
   it("fetches when HOME and the cache override are absent", async () => {
     const fetchImpl = vi.fn(async () => Response.json(catalog));
@@ -103,11 +110,11 @@ describe("LiteLLM optional disk cache", () => {
   it("refetches even fresh metadata when its digest does not match the cached body", async () => {
     const directory = await cacheDirectory();
     await seedCache(directory);
-    await fs.writeFile(path.join(directory, catalogFile), JSON.stringify({ other: {} }));
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      expect(init?.headers).toEqual({});
-      return Response.json(catalog);
-    });
+    await fs.writeFile(
+      path.join(directory, catalogFile),
+      JSON.stringify({ other: { max_tokens: 8 } }),
+    );
+    const fetchImpl = unconditionalFetch();
     expect(
       await loadLiteLlmCatalog({ env: { TOKENTALLY_CACHE_DIR: directory }, fetchImpl, nowMs: 2 }),
     ).toEqual({ catalog, source: "network" });
@@ -123,10 +130,7 @@ describe("LiteLLM optional disk cache", () => {
         path.join(directory, metaFile),
         JSON.stringify({ fetchedAtMs: 1, etag: '"v1"' }),
       );
-      const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-        expect(init?.headers).toEqual({});
-        return Response.json(catalog);
-      });
+      const fetchImpl = unconditionalFetch();
       expect(
         await loadLiteLlmCatalog({ env: { TOKENTALLY_CACHE_DIR: directory }, fetchImpl, nowMs }),
       ).toEqual({ catalog, source: nowMs === 2 ? "cache" : "network" });
@@ -163,10 +167,7 @@ describe("LiteLLM optional disk cache", () => {
       await seedCache(directory);
       if (cached === null) await fs.unlink(path.join(directory, catalogFile));
       else await fs.writeFile(path.join(directory, catalogFile), cached);
-      const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-        expect(init?.headers).toEqual({});
-        return Response.json(catalog);
-      });
+      const fetchImpl = unconditionalFetch();
       expect(
         await loadLiteLlmCatalog({
           env: { TOKENTALLY_CACHE_DIR: directory },
@@ -305,10 +306,7 @@ describe("LiteLLM catalog validation", () => {
     const directory = await cacheDirectory();
     await fs.writeFile(path.join(directory, catalogFile), JSON.stringify(body));
     await fs.writeFile(path.join(directory, metaFile), JSON.stringify({ fetchedAtMs: 1 }));
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      expect(init?.headers).toEqual({});
-      return Response.json(catalog);
-    });
+    const fetchImpl = unconditionalFetch();
     expect(
       await loadLiteLlmCatalog({ env: { TOKENTALLY_CACHE_DIR: directory }, nowMs: 2, fetchImpl }),
     ).toEqual({ catalog, source: "network" });

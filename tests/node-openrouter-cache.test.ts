@@ -50,13 +50,25 @@ describe("OpenRouter catalog validation and cache", () => {
     expect(map[validModel.id]).toEqual({ inputUsdPerToken: 1e-6, outputUsdPerToken: 2e-6 });
   });
 
+  it("retries a nonempty catalog with no usable identities", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: [null, {}, { id: "  " }] }))
+      .mockResolvedValueOnce(Response.json({ data: [validModel] }));
+    const params = { apiKey: "synthetic-invalid-rows", fetchImpl };
+    expect(await fetchOpenRouterModelCatalog(params)).toEqual([]);
+    expect(await fetchOpenRouterModelCatalog(params)).toEqual([validModel]);
+    expect(await fetchOpenRouterModelCatalog(params)).toEqual([validModel]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("accepts an empty catalog and retains valid context and numeric pricing", async () => {
-    expect(
-      await fetchOpenRouterModelCatalog({
-        apiKey: "synthetic-empty",
-        fetchImpl: async () => Response.json({ data: [] }),
-      }),
-    ).toEqual([]);
+    const fetchImpl = vi.fn(async () => Response.json({ data: [] }));
+    const empty = { apiKey: "synthetic-empty", fetchImpl };
+    expect(await fetchOpenRouterModelCatalog(empty)).toEqual([]);
+    expect(await fetchOpenRouterModelCatalog(empty)).toEqual([]);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+
     const model = { id: "numeric", context_length: 8192, pricing: { prompt: 1, completion: 2 } };
     expect(
       await fetchOpenRouterModelCatalog({
@@ -67,7 +79,7 @@ describe("OpenRouter catalog validation and cache", () => {
   });
 
   it("ignores malformed offline rows without losing valid pricing", () => {
-    const rows: unknown[] = [null, false, {}, { id: 42 }, validModel];
+    const rows: unknown[] = [null, false, {}, { id: 42 }, { ...validModel, id: " " }, validModel];
     expect(openRouterPricingMapFromCatalog(rows as OpenRouterModelInfo[])).toEqual({
       [validModel.id]: { inputUsdPerToken: 1e-6, outputUsdPerToken: 2e-6 },
     });

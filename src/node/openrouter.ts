@@ -18,8 +18,12 @@ export type OpenRouterModelInfo = {
   };
 };
 
+function hasModelId(value: unknown): value is Record<string, unknown> & { id: string } {
+  return isRecord(value) && typeof value.id === "string" && value.id.trim() !== "";
+}
+
 function parseModelInfo(value: unknown): OpenRouterModelInfo | null {
-  if (!isRecord(value) || typeof value.id !== "string") return null;
+  if (!hasModelId(value)) return null;
   const model: OpenRouterModelInfo = { ...value, id: value.id };
   if (typeof value.context_length !== "number") delete model.context_length;
   if (isRecord(value.pricing)) {
@@ -38,6 +42,8 @@ function parseModelInfo(value: unknown): OpenRouterModelInfo | null {
 const catalogCache = new Map<string, { fetchedAt: number; models: OpenRouterModelInfo[] }>();
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 
+type CatalogOptions = { apiKey: string; fetchImpl: FetchFn; ttlMs?: number };
+
 /**
  * Fetches the OpenRouter model catalog (cached in-memory per `apiKey`).
  *
@@ -47,11 +53,7 @@ export async function fetchOpenRouterModelCatalog({
   apiKey,
   fetchImpl,
   ttlMs = DEFAULT_TTL_MS,
-}: {
-  apiKey: string;
-  fetchImpl: FetchFn;
-  ttlMs?: number;
-}): Promise<OpenRouterModelInfo[]> {
+}: CatalogOptions): Promise<OpenRouterModelInfo[]> {
   const cached = catalogCache.get(apiKey);
   const now = Date.now();
   if (cached && now - cached.fetchedAt < ttlMs) return cached.models;
@@ -67,7 +69,9 @@ export async function fetchOpenRouterModelCatalog({
     throw new Error("Invalid OpenRouter models response: expected a data array");
   }
   const models = json.data.map(parseModelInfo).filter((model) => model !== null);
-  catalogCache.set(apiKey, { fetchedAt: Date.now(), models });
+  if (models.length || json.data.length === 0) {
+    catalogCache.set(apiKey, { fetchedAt: Date.now(), models });
+  }
   return models;
 }
 
@@ -92,7 +96,7 @@ function openRouterPricePerToken(value: string | number | undefined): number | u
 export function openRouterPricingMapFromCatalog(catalog: OpenRouterModelInfo[]): PricingMap {
   const entries = new Map<string, Pricing>();
   for (const entry of catalog) {
-    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    if (!hasModelId(entry)) continue;
     const inputUsdPerToken = openRouterPricePerToken(entry.pricing?.prompt);
     const outputUsdPerToken = openRouterPricePerToken(entry.pricing?.completion);
     if (inputUsdPerToken === undefined || outputUsdPerToken === undefined) continue;
@@ -109,20 +113,7 @@ export function openRouterPricingMapFromCatalog(catalog: OpenRouterModelInfo[]):
   return Object.fromEntries(entries);
 }
 
-/**
- * Convenience wrapper: fetch catalog → convert to pricing map.
- *
- * Uses the same in-memory TTL as `fetchOpenRouterModelCatalog()`.
- */
-export async function fetchOpenRouterPricingMap({
-  apiKey,
-  fetchImpl,
-  ttlMs,
-}: {
-  apiKey: string;
-  fetchImpl: FetchFn;
-  ttlMs?: number;
-}): Promise<PricingMap> {
-  const catalog = await fetchOpenRouterModelCatalog({ apiKey, fetchImpl, ttlMs });
-  return openRouterPricingMapFromCatalog(catalog);
+/** Fetch and price the same cached catalog used by fetchOpenRouterModelCatalog. */
+export async function fetchOpenRouterPricingMap(options: CatalogOptions): Promise<PricingMap> {
+  return openRouterPricingMapFromCatalog(await fetchOpenRouterModelCatalog(options));
 }
