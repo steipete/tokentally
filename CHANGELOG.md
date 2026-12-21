@@ -2,12 +2,14 @@
 
 ## Unreleased
 
+## 0.2.1 (2026-12-21)
+
+**Highlights:** Inferred token totals now count uncached input, cache reads, and cache writes exactly once. Catalog lookups skip blank OpenRouter model IDs and LiteLLM sample metadata.
+
 - Core API: count explicit uncached input, cache reads, and cache writes once each when inferring totals, including payloads with only an uncached count
-- Node helpers: exclude LiteLLM `sample_spec` metadata from model pricing and token limits
 - Node helpers: skip blank OpenRouter model IDs and retry after a nonempty catalog contains no usable IDs
-
+- Node helpers: exclude LiteLLM `sample_spec` metadata from model pricing and token limits
 - Tooling: update pnpm 11, Node 24 types, TypeScript, Oxfmt, Oxlint, PostCSS, tsdown, and Vite with the two-day cooldown (#72, thanks @dependabot[bot])
-
 - Tooling: refresh compatible Node 24 types, Vitest, Oxfmt, Oxlint, type-aware linting, PostCSS, tsdown, Vite, and transitive dependencies while retaining pnpm 11 and the 48-hour cooldown (thanks @dependabot[bot])
 - Docs: describe the released 0.2.0 cache-accounting behavior without calling it upcoming
 
