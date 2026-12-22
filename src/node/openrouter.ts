@@ -54,6 +54,9 @@ export async function fetchOpenRouterModelCatalog({
   fetchImpl,
   ttlMs = DEFAULT_TTL_MS,
 }: CatalogOptions): Promise<OpenRouterModelInfo[]> {
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    throw new TypeError("OpenRouter apiKey must be a non-blank string");
+  }
   const cached = catalogCache.get(apiKey);
   const now = Date.now();
   if (cached && now - cached.fetchedAt < ttlMs) return cached.models;
