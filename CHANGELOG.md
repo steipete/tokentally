@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.2 (2026-12-22)
+
+**Highlights:** Cost estimates could be too high or too low when providers reported cache reads in camelCase. TokenTally now prices those reads correctly and counts nested camelCase reasoning tokens.
+
 - Core API: count camelCase provider cache reads and nested reasoning details like their snake_case equivalents
 - Catalogs: reject blank LiteLLM cache overrides and missing or blank OpenRouter keys before I/O, preserve usable prices on blank-only refreshes and avoid empty model fallbacks
 - Tooling: use TypeScript 7 directly for both type checking and declaration generation
