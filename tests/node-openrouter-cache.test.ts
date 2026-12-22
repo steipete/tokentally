@@ -117,3 +117,14 @@ describe("OpenRouter catalog validation and cache", () => {
     expect(calls).toBe(2);
   });
 });
+
+it.each(["", "  ", undefined])(
+  "rejects a missing or blank key before requesting pricing",
+  async (apiKey) => {
+    const fetchImpl = vi.fn(async () => Response.json({ data: [] }));
+    const options = { apiKey: apiKey as string, fetchImpl };
+    await expect(fetchOpenRouterModelCatalog(options)).rejects.toThrow(/apiKey/);
+    await expect(fetchOpenRouterPricingMap(options)).rejects.toThrow(/apiKey/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  },
+);

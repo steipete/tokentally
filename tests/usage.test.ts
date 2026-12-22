@@ -188,3 +188,46 @@ describe("normalizeTokenUsage", () => {
     });
   });
 });
+
+describe("camelCase provider details", () => {
+  it.each([
+    {
+      promptTokens: 1000,
+      completionTokens: 50,
+      promptTokensDetails: { cachedTokens: 400 },
+      completionTokensDetails: { reasoningTokens: 5 },
+    },
+    {
+      inputTokens: 1000,
+      outputTokens: 50,
+      inputTokensDetails: { cachedTokens: 400 },
+      outputTokensDetails: { reasoningTokens: 5 },
+    },
+  ])("counts nested inclusive cache and reasoning once", (raw) => {
+    expect(normalizeTokenUsage(raw)).toEqual({
+      inputTokens: 1000,
+      outputTokens: 50,
+      uncachedInputTokens: 600,
+      cachedInputTokens: 400,
+      reasoningTokens: 5,
+      totalTokens: 1050,
+    });
+  });
+  it("adds top-level Anthropic cache reads and writes", () => {
+    expect(
+      normalizeTokenUsage({
+        inputTokens: 1000,
+        outputTokens: 50,
+        cacheReadInputTokens: 400,
+        cacheCreationInputTokens: 10,
+      }),
+    ).toEqual({
+      inputTokens: 1000,
+      outputTokens: 50,
+      uncachedInputTokens: 1000,
+      cachedInputTokens: 400,
+      cacheCreationInputTokens: 10,
+      totalTokens: 1460,
+    });
+  });
+});

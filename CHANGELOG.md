@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Core API: count camelCase provider cache reads and nested reasoning details like their snake_case equivalents
+- Catalogs: reject blank LiteLLM cache overrides and missing or blank OpenRouter keys before I/O, preserve usable prices on blank-only refreshes and avoid empty model fallbacks
+- Tooling: use TypeScript 7 directly for both type checking and declaration generation
+
 ## 0.2.1 (2026-12-21)
 
 **Highlights:** Inferred token totals now count uncached input, cache reads, and cache writes exactly once. Catalog lookups skip blank OpenRouter model IDs and LiteLLM sample metadata.

@@ -35,8 +35,9 @@ type CachePaths = { catalogPath: string; metaPath: string };
 
 function cachePaths(env: Record<string, string | undefined>): CachePaths | null {
   const override = env.TOKENTALLY_CACHE_DIR?.trim();
+  if (override === "") throw new TypeError("TOKENTALLY_CACHE_DIR must be a non-blank path");
   const home = env.HOME?.trim();
-  const cacheDir = override || (home ? path.join(home, ".tokentally", "cache") : null);
+  const cacheDir = override ?? (home ? path.join(home, ".tokentally", "cache") : null);
   if (!cacheDir) return null;
   return {
     catalogPath: path.join(cacheDir, "litellm-model_prices_and_context_window.json"),
@@ -111,7 +112,7 @@ function parseCatalog(raw: unknown): LiteLlmCatalog | null {
   if (!isRecord(raw)) return null;
   // JSON error objects and empty/truncated catalogs must not replace usable disk pricing.
   const hasModelData = Object.entries(raw).some(([key, row]) => {
-    if (key === "sample_spec" || !isRecord(row)) return false;
+    if (!key.trim() || key === "sample_spec" || !isRecord(row)) return false;
     return (
       [
         row.input_cost_per_token,

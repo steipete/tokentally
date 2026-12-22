@@ -12,9 +12,17 @@ function firstTokenCount(...values: unknown[]): number | null {
 export function normalizeTokenUsage(raw: unknown): TokenUsageNormalized | null {
   if (!isRecord(raw)) return null;
 
-  const details = raw.input_tokens_details ?? raw.prompt_tokens_details;
+  const details =
+    raw.input_tokens_details ??
+    raw.prompt_tokens_details ??
+    raw.inputTokensDetails ??
+    raw.promptTokensDetails;
   const inputDetails = isRecord(details) ? details : undefined;
-  const outputDetails = raw.output_tokens_details ?? raw.completion_tokens_details;
+  const outputDetails =
+    raw.output_tokens_details ??
+    raw.completion_tokens_details ??
+    raw.outputTokensDetails ??
+    raw.completionTokensDetails;
 
   const inputTokens = firstTokenCount(
     raw.inputTokens,
@@ -30,7 +38,7 @@ export function normalizeTokenUsage(raw: unknown): TokenUsageNormalized | null {
     raw.completion_tokens,
   );
   // Anthropic excludes top-level cache reads and writes from input_tokens.
-  const anthropicCacheRead = firstTokenCount(raw.cache_read_input_tokens);
+  const anthropicCacheRead = firstTokenCount(raw.cache_read_input_tokens, raw.cacheReadInputTokens);
   const cacheCreationInputTokens = firstTokenCount(
     raw.cacheCreationInputTokens,
     raw.cache_creation_input_tokens,
@@ -41,11 +49,15 @@ export function normalizeTokenUsage(raw: unknown): TokenUsageNormalized | null {
     anthropicCacheRead,
     inputDetails?.cached_tokens,
     inputDetails?.cache_read_input_tokens,
+    inputDetails?.cachedTokens,
+    inputDetails?.cacheReadInputTokens,
   );
   const topLevelReasoningTokens = firstTokenCount(raw.reasoningTokens, raw.reasoning_tokens);
   const reasoningTokens =
     topLevelReasoningTokens ??
-    (isRecord(outputDetails) ? firstTokenCount(outputDetails.reasoning_tokens) : null);
+    (isRecord(outputDetails)
+      ? firstTokenCount(outputDetails.reasoning_tokens, outputDetails.reasoningTokens)
+      : null);
   const totalTokens = firstTokenCount(raw.totalTokens, raw.total_tokens);
   const explicitUncachedInputTokens = firstTokenCount(
     raw.uncachedInputTokens,

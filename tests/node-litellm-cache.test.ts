@@ -255,6 +255,8 @@ describe("LiteLLM optional disk cache", () => {
 });
 
 const malformedCatalogs = [
+  { "": catalog.model },
+  { "  ": catalog.model },
   {},
   { error: "temporary upstream failure" },
   { error: { message: "temporary upstream failure" } },
@@ -335,3 +337,20 @@ describe("LiteLLM catalog validation", () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 });
+
+it.each(["", " \t "])(
+  "rejects a blank cache override %j before accessing the home cache",
+  async (value) => {
+    const HOME = await cacheDirectory();
+    const fetchImpl = unconditionalFetch();
+    const env = { HOME, TOKENTALLY_CACHE_DIR: value };
+    await expect(loadLiteLlmCatalog({ env, fetchImpl })).rejects.toThrow(/TOKENTALLY_CACHE_DIR/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await fs.readdir(HOME)).toEqual([]);
+    await seedCache(path.join(HOME, ".tokentally", "cache"));
+    await expect(loadLiteLlmCatalog({ env, fetchImpl, nowMs: 2 })).rejects.toThrow(
+      /TOKENTALLY_CACHE_DIR/,
+    );
+    expect((await loadLiteLlmCatalog({ env: { HOME }, fetchImpl, nowMs: 2 })).source).toBe("cache");
+  },
+);

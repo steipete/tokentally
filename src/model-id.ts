@@ -3,5 +3,6 @@ export function modelIdCandidates(modelId: string, providers: readonly string[])
   const trimmed = modelId.trim();
   if (!trimmed) return [];
   const provider = providers.find((name) => trimmed.startsWith(`${name}/`));
-  return provider ? [trimmed, trimmed.slice(provider.length + 1)] : [trimmed];
+  const unprefixed = provider && trimmed.slice(provider.length + 1);
+  return unprefixed ? [trimmed, unprefixed] : [trimmed];
 }

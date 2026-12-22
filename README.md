@@ -36,7 +36,8 @@ zero-cost calls.
 
 The normalizer understands OpenAI-style `prompt_tokens` and `completion_tokens`, Anthropic-style
 `input_tokens` and `output_tokens`, camelCase variants, cached input details, and reasoning token
-details. Missing input and output counts default to zero. An explicit `totalTokens` or
+details. Nested `promptTokensDetails.cachedTokens` counts toward inclusive prompt input.
+Top-level `cacheReadInputTokens` is additive, like `cache_read_input_tokens`. Missing input and output counts default to zero. An explicit `totalTokens` or
 `total_tokens` takes precedence. Without a total, an explicit `uncachedInputTokens` or
 `uncached_input_tokens` counts once alongside cache reads and writes, even when it is the only
 count supplied. For example, 120 uncached tokens, 80 cache reads, and 30 output tokens total 230,
@@ -150,7 +151,9 @@ for source compatibility; migrate warning handling to error handling for invalid
 ## Load catalog pricing in Node.js
 
 Import catalog helpers from `tokentally/node`. The LiteLLM loader uses a seven-day disk cache at
-`$HOME/.tokentally/cache`; set `TOKENTALLY_CACHE_DIR` to put it elsewhere. Disk caching is optional:
+`$HOME/.tokentally/cache`; set `TOKENTALLY_CACHE_DIR` to put it elsewhere. Omit the override to use the home cache. An explicitly blank
+override throws a `TypeError` before any cache access or fetch. Blank model IDs cannot make a
+catalog usable, and provider prefixes alone never fall back to an empty model key. Disk caching is optional:
 when no cache directory is configured or saving fails, a successful fetch still returns network
 pricing. Failed refreshes fall back to a usable cached catalog. Empty responses and objects
 without any model row containing a valid token rate or limit are rejected, so an upstream JSON
@@ -166,7 +169,7 @@ const pricing = catalog ? resolveLiteLlmPricing(catalog, "openai/gpt-5.2") : nul
 console.log({ source, pricing });
 ```
 
-OpenRouter requires an API key supplied by your application. Its loader rejects malformed
+OpenRouter requires an API key supplied by your application. A missing or blank key raises a `TypeError` before any request. Its loader rejects malformed
 response collections, skips rows with missing or blank IDs, and caches validated results for five
 minutes from fetch completion. An empty array is valid. If a nonempty response has no usable IDs,
 the loader returns an empty list and retries on the next request.

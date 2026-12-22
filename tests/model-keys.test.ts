@@ -75,3 +75,18 @@ describe("model dictionary keys", () => {
     expect(resolveLiteLlmMaxOutputTokens(catalog, "__proto__")).toBe(20);
   });
 });
+
+it.each(["", " ", "openai/", "openai/ "])("never falls back to an empty model key for %j", (id) => {
+  const catalog = {
+    "": {
+      input_cost_per_token: 1,
+      output_cost_per_token: 2,
+      max_tokens: 1024,
+      max_input_tokens: 4096,
+    },
+  };
+  expect(resolvePricingFromMap({ "": pricing }, id)).toBeNull();
+  expect(resolveLiteLlmPricing(catalog, id)).toBeNull();
+  expect(resolveLiteLlmMaxInputTokens(catalog, id)).toBeNull();
+  expect(resolveLiteLlmMaxOutputTokens(catalog, id)).toBeNull();
+});
