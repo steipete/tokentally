@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update Oxfmt, Oxlint and Vite for development on Node.js 24 and later. Thanks @dependabot (#78).
+
 ## 0.2.2 (2026-12-22)
 
 **Highlights:** Cost estimates could be too high or too low when providers reported cache reads in camelCase. TokenTally now prices those reads correctly and counts nested camelCase reasoning tokens.
